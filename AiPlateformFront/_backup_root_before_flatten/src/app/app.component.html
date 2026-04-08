@@ -1,0 +1,42 @@
+<div class="container">
+  <h1>{{ title() }}</h1>
+  
+  <div class="status" [class.connected]="backendStatus() === 'Connected'" [class.disconnected]="backendStatus() !== 'Connected'">
+    <strong>Backend Status:</strong> {{ backendStatus() }}
+  </div>
+
+  @if (errorMessage()) {
+    <div class="status disconnected">
+      <strong>Error:</strong> {{ errorMessage() }}
+    </div>
+  }
+
+  @if (testData()) {
+    <div class="data-card">
+      <h3>Test Connection Response:</h3>
+      <pre>{{ testData() | json }}</pre>
+    </div>
+  }
+
+  @if (healthData()) {
+    <div class="data-card">
+      <h3>Health Check Response:</h3>
+      <pre>{{ healthData() | json }}</pre>
+    </div>
+  }
+
+  <div>
+    <button (click)="testConnection()">Test Connection</button>
+    <button (click)="sendTestMessage()">Send Test Message</button>
+  </div>
+
+  <div class="data-card">
+    <h3>Instructions:</h3>
+    <ol>
+      <li>Start the backend server: <code>cd AiPlateformBack && mvn spring-boot:run</code></li>
+      <li>Start the frontend server: <code>cd AiPlateformFront/demoapp && npm start</code></li>
+      <li>Open browser to: <code>http://localhost:4200</code></li>
+      <li>Backend API runs on: <code>http://localhost:8080</code></li>
+    </ol>
+  </div>
+</div>

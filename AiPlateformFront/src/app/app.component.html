@@ -1,0 +1,693 @@
+<div class="bg-orbs">
+  <div class="orb orb-1"></div>
+  <div class="orb orb-2"></div>
+  <div class="orb orb-3"></div>
+</div>
+
+<nav>
+  <div class="logo">{{ title }}</div>
+  <ul class="nav-links">
+    <li><a href="#" (click)="goHome($event)">{{ 'NAV.HOW' | translate }}</a></li>
+    <li><a href="#" (click)="goHome($event)">{{ 'NAV.FEATURES' | translate }}</a></li>
+    <li><a href="#" (click)="goHome($event)">{{ 'NAV.NUMBERS' | translate }}</a></li>
+  </ul>
+
+  <div class="nav-cta" style="position: relative;">
+    <button type="button" class="btn-ghost" (click)="toggleLanguage()">
+      {{ currentLang === 'fr' ? 'EN' : 'FR' }}
+    </button>
+
+    <ng-container *ngIf="!isAuthenticated">
+      <button type="button" class="btn-primary" (click)="startBuilding()">{{ 'NAV.START' | translate }}</button>
+    </ng-container>
+
+    <ng-container *ngIf="isAuthenticated">
+      <button class="btn-ghost" (click)="toggleProfileMenu($event)" style="display:flex; align-items:center; gap:10px;">
+        <img *ngIf="currentUser?.photoUrl" [src]="currentUser?.photoUrl" alt="" style="width: 26px; height: 26px; border-radius: 50%; object-fit: cover;" />
+        <span style="max-width: 170px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">{{ currentUser?.name }}</span>
+      </button>
+
+      <div *ngIf="showProfileMenu" (click)="$event.stopPropagation()" style="position: absolute; right: 0; top: calc(100% + 10px); width: 220px; border-radius: 14px; background: rgba(255,255,255,0.96); border: 1px solid rgba(0,0,0,0.08); box-shadow: 0 18px 45px rgba(0,0,0,0.12); padding: 8px;">
+        <button type="button" (click)="openProfilePhotoSettings()" style="width: 100%; text-align: left; padding: 10px 10px; border-radius: 10px; border: none; background: transparent; color: #171717; cursor: pointer;">
+          Changer photo de profil
+        </button>
+        <button type="button" (click)="openPasswordSettings()" style="width: 100%; text-align: left; padding: 10px 10px; border-radius: 10px; border: none; background: transparent; color: #171717; cursor: pointer;">
+          Changer mot de passe
+        </button>
+        <div style="height: 1px; background: rgba(0,0,0,0.08); margin: 6px 0;"></div>
+        <button type="button" (click)="logout()" style="width: 100%; text-align: left; padding: 10px 10px; border-radius: 10px; border: none; background: transparent; color: #dc2626; cursor: pointer;">
+          Déconnexion
+        </button>
+      </div>
+    </ng-container>
+  </div>
+</nav>
+
+<div *ngIf="uploadSuccess" class="global-toast" style="padding: 10px 12px; background: rgba(255,255,255,0.95); border: 1px solid rgba(5,150,105,0.2); border-radius: 12px; color: #065f46; max-width: 320px; font-size: 0.85rem; box-shadow: 0 8px 24px rgba(0,0,0,0.08);">
+  {{ uploadSuccess }}
+</div>
+
+<main *ngIf="activePage === 'home'" class="landing-minimal">
+  <section class="hero chatgpt-layout">
+    <h1>{{ 'HERO.TITLE_1' | translate }}<span>{{ 'HERO.TITLE_2' | translate }}</span></h1>
+
+    <p class="hero-sub">{{ 'HERO.SUB' | translate }}</p>
+
+    <div class="prompt-area">
+      <div
+        class="prompt-box"
+        (dragover)="onComposerDragOver($event)"
+        (drop)="onComposerDrop($event)">
+        <button
+          type="button"
+          class="prompt-plus"
+          (click)="onComposerAddClick(uploadFileInput, $event)"
+          [disabled]="isUploading"
+          [attr.aria-label]="'HERO.ATTACH_ADD' | translate">
+          <span *ngIf="isUploading" class="prompt-plus-spinner" aria-hidden="true"></span>
+          <svg *ngIf="!isUploading" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+            <path d="M12 5v14M5 12h14"/>
+          </svg>
+        </button>
+        <input
+          #uploadFileInput
+          class="prompt-file-input"
+          type="file"
+          accept="image/jpeg,image/png,image/gif,image/webp,image/heic,image/heif,application/pdf,.pdf,.jpg,.jpeg,.png,.webp"
+          (change)="onUploadFileSelected($event)" />
+
+        <div class="prompt-input-wrap">
+          <div class="prompt-ghost" *ngIf="!promptText.trim()" aria-hidden="true">
+            <span class="prompt-ghost-text">{{ demoGhostText }}</span>
+            <span class="prompt-ghost-caret"></span>
+          </div>
+          <input
+            type="text"
+            class="prompt-field"
+            [(ngModel)]="promptText"
+            placeholder=""
+            [attr.aria-label]="'HERO.PROMPT_PLACEHOLDER' | translate"
+            autocomplete="off" />
+        </div>
+
+        <div class="prompt-toolbar">
+          <button type="button" class="prompt-icon-btn" aria-label="Knowledge">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+              <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/>
+              <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>
+              <path d="M8 7h8M8 11h6"/>
+            </svg>
+          </button>
+          <button
+            type="button"
+            class="prompt-icon-btn"
+            [class.is-listening]="isListening"
+            [class.is-disabled]="!voiceSupported"
+            [disabled]="!voiceSupported"
+            [attr.aria-pressed]="isListening"
+            [attr.aria-label]="'HERO.VOICE_INPUT' | translate"
+            (click)="toggleVoiceInput($event)">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+              <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/>
+              <path d="M19 10v2a7 7 0 0 1-14 0v-2M12 19v4M8 23h8"/>
+            </svg>
+          </button>
+          <button
+            type="button"
+            class="prompt-send"
+            (click)="generateApp()"
+            [disabled]="isGenerating || !promptText.trim()"
+            [attr.aria-label]="'HERO.PROMPT_BUTTON' | translate">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 19V5M5 12l7-7 7 7"/>
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <div *ngIf="composerAttachment" class="composer-attachment">
+        <div class="composer-attachment-thumb" *ngIf="isImageAttachment()">
+          <img [src]="composerAttachment.previewUrl" [alt]="composerAttachment.name" />
+        </div>
+        <div class="composer-attachment-pdf" *ngIf="!isImageAttachment()">
+          <span>PDF</span>
+        </div>
+        <div class="composer-attachment-meta">
+          <span class="composer-attachment-name">{{ composerAttachment.name }}</span>
+          <span *ngIf="pendingAuthUpload && !isAuthenticated" class="composer-attachment-badge">{{ 'HERO.ATTACH_PENDING_AUTH' | translate }}</span>
+          <span *ngIf="isUploading" class="composer-attachment-badge composer-attachment-badge--load">{{ 'HERO.ATTACH_UPLOADING' | translate }}</span>
+        </div>
+        <button
+          type="button"
+          class="composer-attachment-remove"
+          (click)="removeComposerAttachment()"
+          [disabled]="isUploading"
+          [attr.aria-label]="'HERO.ATTACH_REMOVE' | translate">
+          ×
+        </button>
+      </div>
+
+      <p *ngIf="uploadError" class="voice-status voice-status--error">{{ uploadError }}</p>
+      <p *ngIf="isListening" class="voice-status voice-status--listening">{{ 'HERO.VOICE_LISTENING' | translate }}</p>
+      <p *ngIf="voiceError" class="voice-status voice-status--error">{{ voiceError }}</p>
+      <p *ngIf="!voiceSupported" class="voice-status voice-status--hint">{{ 'HERO.VOICE_NO_BROWSER' | translate }}</p>
+    </div>
+  </section>
+
+  <section class="features">
+    <div class="feat-card">
+      <div class="feat-icon pink">⚡</div>
+      <div class="feat-title">Génération ultra-rapide</div>
+      <p class="feat-text">Votre application complète est prête en quelques secondes grâce à notre moteur IA de dernière génération.</p>
+    </div>
+    <div class="feat-card">
+      <div class="feat-icon violet">🎨</div>
+      <div class="feat-title">Design professionnel</div>
+      <p class="feat-text">Des interfaces modernes et responsives générées automatiquement avec des composants soignés au pixel près.</p>
+    </div>
+    <div class="feat-card">
+      <div class="feat-icon orange">🚀</div>
+      <div class="feat-title">Déploiement en 1 clic</div>
+      <p class="feat-text">Publiez votre application sur le web instantanément. Votre URL personnalisée est disponible immédiatement.</p>
+    </div>
+    <div class="feat-card">
+      <div class="feat-icon violet">🔌</div>
+      <div class="feat-title">Intégrations natives</div>
+      <p class="feat-text">Connectez vos outils favoris — Stripe, Supabase, Notion, Slack — en quelques secondes sans configuration.</p>
+    </div>
+    <div class="feat-card">
+      <div class="feat-icon pink">🛠️</div>
+      <div class="feat-title">Code source fourni</div>
+      <p class="feat-text">Récupérez le code propre et structuré de votre application pour le personnaliser à votre guise.</p>
+    </div>
+    <div class="feat-card">
+      <div class="feat-icon orange">🤝</div>
+      <div class="feat-title">Collaboration en temps réel</div>
+      <p class="feat-text">Invitez votre équipe, commentez les designs, itérez ensemble sur votre produit en temps réel.</p>
+    </div>
+  </section>
+
+  <section class="cta-section">
+    <div class="cta-box">
+      <h2>Prêt à <span class="gradient-text">construire</span> ?</h2>
+      <p>Rejoignez des milliers de fondateurs et créateurs qui lancent leurs idées avec Buildify.</p>
+      <button class="btn-large primary" style="margin:0 auto" (click)="startBuilding()">Créer mon premier projet →</button>
+    </div>
+  </section>
+
+  <footer>
+    <span class="logo" style="font-size:1.1rem;">{{ title }}</span>
+    <span>© 2025 Buildify.</span>
+    <span>Confidentialité · Conditions · Contact</span>
+  </footer>
+</main>
+
+  <div *ngIf="showAuthModal" class="auth-modal-backdrop" (click)="closeAuthModal()">
+    <div (click)="$event.stopPropagation()" class="auth-modal-panel">
+      <button type="button" (click)="closeAuthModal()" class="auth-modal-close" aria-label="Fermer">✕</button>
+
+      <div class="auth-modal-head">
+        <h2 class="auth-modal-title">{{ isLoginMode ? 'Connexion' : 'Créer un compte' }}</h2>
+        <p *ngIf="isLoginMode" class="auth-modal-subtitle">Connecter a AiPlateforme</p>
+      </div>
+
+      <div *ngIf="authStep === 'auth'" class="auth-modal-social">
+        <button type="button" (click)="loginWithGoogle()" class="auth-modal-btn-social auth-modal-btn-social--google">
+          <span style="width: 18px; height: 18px; display: inline-flex; align-items: center; justify-content: center;">
+            <svg width="18" height="18" viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg">
+              <path fill="#EA4335" d="M24 9.5c3.54 0 6.74 1.22 9.27 3.22l6.9-6.9C36.06 2.04 30.35 0 24 0 14.64 0 6.63 5.38 2.68 13.22l8.05 6.25C12.45 13.22 17.74 9.5 24 9.5z"/>
+              <path fill="#4285F4" d="M46.5 24c0-1.64-.15-3.22-.42-4.74H24v9.06h12.66c-.55 2.96-2.2 5.47-4.68 7.16l7.2 5.6C43.53 36.96 46.5 31.04 46.5 24z"/>
+              <path fill="#FBBC05" d="M10.73 28.53A14.5 14.5 0 0 1 9.5 24c0-1.58.26-3.11.73-4.53l-8.05-6.25A23.93 23.93 0 0 0 0 24c0 3.87.92 7.53 2.56 10.78l8.17-6.25z"/>
+              <path fill="#34A853" d="M24 48c6.35 0 11.68-2.1 15.58-5.72l-7.2-5.6c-2 1.35-4.57 2.15-8.38 2.15-6.26 0-11.55-3.72-13.27-8.97l-8.17 6.25C6.63 42.62 14.64 48 24 48z"/>
+              <path fill="none" d="M0 0h48v48H0z"/>
+            </svg>
+          </span>
+          Continuer avec Google
+        </button>
+        <button type="button" (click)="loginWithGitHub()" class="auth-modal-btn-social auth-modal-btn-social--github">
+          <span style="width: 18px; height: 18px; display: inline-flex; align-items: center; justify-content: center;">
+            <svg width="18" height="18" viewBox="0 0 16 16" xmlns="http://www.w3.org/2000/svg" fill="#ffffff">
+              <path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z"/>
+            </svg>
+          </span>
+          Continuer avec GitHub
+        </button>
+      </div>
+
+      <div *ngIf="authStep === 'auth'" class="auth-modal-divider">
+        <span class="auth-modal-divider-line" aria-hidden="true"></span>
+        <span class="auth-modal-divider-text">OU</span>
+        <span class="auth-modal-divider-line" aria-hidden="true"></span>
+      </div>
+
+      <form *ngIf="authStep === 'auth'" (submit)="handleEmailAuth($event)" class="auth-modal-form">
+        <div *ngIf="!isLoginMode" class="auth-modal-field">
+          <label class="auth-modal-label">NOM COMPLET <span class="auth-modal-req">*</span></label>
+          <input type="text" [(ngModel)]="authName" name="name" placeholder="Nom complet" required class="auth-modal-input" />
+        </div>
+        <div class="auth-modal-field">
+          <label class="auth-modal-label">EMAIL <span class="auth-modal-req">*</span></label>
+          <input type="email" [(ngModel)]="authEmail" name="email" placeholder="Email" required class="auth-modal-input" />
+        </div>
+        <div class="auth-modal-field">
+          <label class="auth-modal-label">MOT DE PASSE <span class="auth-modal-req">*</span></label>
+          <input type="password" [(ngModel)]="authPassword" name="password" placeholder="Mot de passe" required class="auth-modal-input" />
+        </div>
+
+        <button type="submit" [disabled]="isAuthLoading" class="auth-modal-submit">
+          {{ isLoginMode ? 'Se connecter' : 'Créer un compte' }}
+        </button>
+
+        <button *ngIf="isLoginMode" type="button" (click)="openForgotPassword()" class="auth-modal-link">
+          Mot de passe oublié ?
+        </button>
+      </form>
+
+      <div *ngIf="authStep === 'forgot'" class="auth-modal-stack">
+        <input type="email" [(ngModel)]="forgotEmail" name="forgotEmail" placeholder="Votre email" required class="auth-modal-input" />
+        <button type="button" (click)="sendForgotPassword()" class="auth-modal-submit">Envoyer le lien</button>
+        <button type="button" (click)="backToLogin()" class="auth-modal-link">Retour</button>
+      </div>
+
+      <div *ngIf="authStep === 'reset'" class="auth-modal-stack">
+        <input type="password" [(ngModel)]="resetNewPassword" name="resetNewPassword" placeholder="Nouveau mot de passe" required class="auth-modal-input" />
+        <button type="button" (click)="submitResetPassword()" class="auth-modal-submit">Réinitialiser</button>
+      </div>
+
+      <div *ngIf="authStep === 'verify'" class="auth-modal-stack">
+        <p class="auth-modal-verify-hint">
+          Un code a été envoyé à <strong>{{ signupPendingEmail || authEmail }}</strong>
+        </p>
+        <input type="text" [(ngModel)]="signupCode" name="signupCode" placeholder="Code à 6 chiffres" required class="auth-modal-input auth-modal-input--code" />
+        <button type="button" [disabled]="isAuthLoading" (click)="submitSignupVerification()" class="auth-modal-submit">Vérifier</button>
+        <button type="button" (click)="backToSignup()" class="auth-modal-link">Retour</button>
+      </div>
+
+      <p *ngIf="authStep === 'auth'" class="auth-modal-footer-toggle">
+        {{ isLoginMode ? "Pas encore de compte ?" : "Déjà un compte ?" }}
+        <button type="button" (click)="toggleAuthMode()" class="auth-modal-footer-action">
+          {{ isLoginMode ? 'Créer un compte' : 'Se connecter' }}
+        </button>
+      </p>
+
+      <div *ngIf="authError" class="auth-modal-msg auth-modal-msg--error">{{ authError }}</div>
+      <div *ngIf="authSuccess" class="auth-modal-msg auth-modal-msg--success">{{ authSuccess }}</div>
+    </div>
+  </div>
+
+  <div *ngIf="showProfileSettings" style="position: fixed; inset: 0; z-index: 2000; background: rgba(0,0,0,0.35); backdrop-filter: blur(6px); display:flex; align-items:center; justify-content:center; padding: 22px;">
+    <div (click)="$event.stopPropagation()" style="width: 100%; max-width: 560px; padding: 22px; border-radius: 18px; background: rgba(255,255,255,0.98); border: 1px solid rgba(0,0,0,0.08); box-shadow: 0 24px 64px rgba(0,0,0,0.12); position: relative;">
+      <button type="button" (click)="closeProfileSettings()" style="position: absolute; top: 18px; right: 18px; background: none; border: none; color: #737373; font-size: 1.4rem; cursor: pointer;">✕</button>
+      <h2 style="font-family: 'Inter', sans-serif; margin: 0 0 16px; color:#0a0a0a;">
+        {{ profileSettingsTab === 'photo' ? 'Changer photo de profil' : 'Changer mot de passe' }}
+      </h2>
+
+      <div *ngIf="profileSettingsTab === 'photo'" style="display:flex; flex-direction: column; gap: 12px;">
+        <input type="file" accept="image/*" (change)="onProfilePhotoSelected($event)" style="color: #a8a8c6;" />
+        <img *ngIf="profilePhotoUrl" [src]="profilePhotoUrl" alt="" style="width: 92px; height: 92px; border-radius: 18px; object-fit: cover; border: 1px solid rgba(255,255,255,0.12);" />
+        <button (click)="saveProfilePhoto()" style="padding: 12px 14px; border-radius: 12px; border: none; cursor: pointer; color: white; font-weight: 700; background: linear-gradient(135deg, #10b981, #06b6d4);">
+          Enregistrer
+        </button>
+      </div>
+
+      <div *ngIf="profileSettingsTab === 'password'" style="display:flex; flex-direction: column; gap: 12px;">
+        <input type="password" [(ngModel)]="currentPassword" name="currentPassword" placeholder="Mot de passe actuel" style="width: 100%; padding: 14px 18px; background: #f5f5f5; border: 1px solid rgba(0,0,0,0.1); border-radius: 10px; color: #171717; font-size: 0.95rem; outline: none;" />
+        <input type="password" [(ngModel)]="newPassword" name="newPassword" placeholder="Nouveau mot de passe" style="width: 100%; padding: 14px 18px; background: #f5f5f5; border: 1px solid rgba(0,0,0,0.1); border-radius: 10px; color: #171717; font-size: 0.95rem; outline: none;" />
+        <button (click)="changePassword()" style="padding: 12px 14px; border-radius: 12px; border: none; cursor: pointer; color: white; font-weight: 700; background: linear-gradient(135deg, #10b981, #06b6d4);">
+          Modifier
+        </button>
+      </div>
+
+      <div *ngIf="profileError" style="margin-top: 12px; padding: 12px; background: rgba(255,77,77,0.1); border: 1px solid rgba(255,77,77,0.3); border-radius: 8px; color: #ff4d4d; font-size: 0.85rem; text-align: center;">
+        {{ profileError }}
+      </div>
+
+      <div *ngIf="profileSuccess" style="margin-top: 12px; padding: 12px; background: rgba(77,255,160,0.1); border: 1px solid rgba(77,255,160,0.3); border-radius: 8px; color: #5dffb0; font-size: 0.85rem; text-align: center;">
+        {{ profileSuccess }}
+      </div>
+    </div>
+  </div>
+
+<!-- ADMIN DASHBOARD PAGE - Only accessible to ADMIN users -->
+<div *ngIf="activePage === 'admin' && currentUser?.role === 'ADMIN'" class="admin-page" style="position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: #07070d; z-index: 1000; display: flex; flex-direction: column; font-family: 'DM Sans', sans-serif;">
+  
+  <!-- TOP NAVIGATION BAR -->
+  <div style="height: 64px; background: #0f0f1a; border-bottom: 1px solid rgba(255,255,255,0.06); display: flex; align-items: center; padding: 0 24px; gap: 8px; flex-shrink: 0;">
+    <!-- Logo -->
+    <div style="display: flex; align-items: center; gap: 10px; margin-right: 32px;">
+      <div style="width: 32px; height: 32px; border-radius: 8px; background: linear-gradient(135deg, #06b6d4, #34d399); display: flex; align-items: center; justify-content: center; font-size: 14px; box-shadow: 0 0 16px rgba(6,182,212,0.4);">✦</div>
+      <div style="font-family: 'Syne', sans-serif; font-weight: 800; font-size: 18px; letter-spacing: -0.5px;">AiPlateforme</div>
+      <div style="font-size: 10px; background: #06b6d4; color: #fff; padding: 2px 8px; border-radius: 4px; font-weight: 700; letter-spacing: 0.5px;">ADMIN</div>
+    </div>
+
+    <!-- Navigation Buttons - Styled clearly -->
+    <div style="display: flex; align-items: center; gap: 8px; flex: 1;">
+      <button (click)="setAdminTab('dashboard')" [style.background]="adminTab === 'dashboard' ? 'linear-gradient(135deg, #06b6d4, #34d399)' : '#16162a'" [style.color]="adminTab === 'dashboard' ? '#fff' : '#a8a8c6'" [style.border]="adminTab === 'dashboard' ? '1px solid #06b6d4' : '1px solid rgba(255,255,255,0.1)'" style="padding: 10px 18px; border-radius: 8px; font-size: 14px; font-weight: 600; cursor: pointer; display: flex; align-items: center; gap: 8px; transition: all 0.2s; box-shadow: 0 2px 8px rgba(0,0,0,0.2);">
+        <span style="font-size: 16px;">▦</span> Dashboard
+      </button>
+      <button (click)="goToDiscussions()" [style.background]="adminTab === 'discussions' ? 'linear-gradient(135deg, #06b6d4, #34d399)' : '#16162a'" [style.color]="adminTab === 'discussions' ? '#fff' : '#a8a8c6'" [style.border]="adminTab === 'discussions' ? '1px solid #06b6d4' : '1px solid rgba(255,255,255,0.1)'" style="padding: 10px 18px; border-radius: 8px; font-size: 14px; font-weight: 600; cursor: pointer; display: flex; align-items: center; gap: 8px; transition: all 0.2s; box-shadow: 0 2px 8px rgba(0,0,0,0.2);">
+        <span style="font-size: 16px;">💬</span> Discussion
+      </button>
+      <button (click)="setAdminTab('users')" [style.background]="adminTab === 'users' ? 'linear-gradient(135deg, #06b6d4, #34d399)' : '#16162a'" [style.color]="adminTab === 'users' ? '#fff' : '#a8a8c6'" [style.border]="adminTab === 'users' ? '1px solid #06b6d4' : '1px solid rgba(255,255,255,0.1)'" style="padding: 10px 18px; border-radius: 8px; font-size: 14px; font-weight: 600; cursor: pointer; display: flex; align-items: center; gap: 8px; transition: all 0.2s; box-shadow: 0 2px 8px rgba(0,0,0,0.2);">
+        <span style="font-size: 16px;">◎</span> Utilisateurs
+        <span style="font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 12px; background: #ef4444; color: #fff; margin-left: 4px;">{{ adminUsers.length }}</span>
+      </button>
+    </div>
+
+    <!-- Right side: Profile, Logout -->
+    <div style="display: flex; align-items: center; gap: 12px; margin-left: auto; position: relative;">
+      <button (click)="toggleAdminUserMenu($event)" style="width: 34px; height: 34px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; background: linear-gradient(135deg, #06b6d4, #34d399); cursor: pointer; border: none; color: #ffffff;">
+        {{ currentUser?.name?.substring(0,2)?.toUpperCase() || 'AD' }}
+      </button>
+
+      <div *ngIf="showAdminUserMenu" (click)="$event.stopPropagation()" style="position: absolute; right: 92px; top: 48px; width: 240px; border-radius: 14px; background: rgba(20,20,40,0.95); border: 1px solid rgba(255,255,255,0.10); box-shadow: 0 18px 45px rgba(0,0,0,0.45); padding: 8px;">
+        <button (click)="openProfilePhotoSettings()" style="width: 100%; text-align: left; padding: 10px 10px; border-radius: 10px; border: none; background: transparent; color: #f0f0f8; cursor: pointer;">
+          Changer photo de profil
+        </button>
+        <button (click)="openPasswordSettings()" style="width: 100%; text-align: left; padding: 10px 10px; border-radius: 10px; border: none; background: transparent; color: #f0f0f8; cursor: pointer;">
+          Changer mot de passe
+        </button>
+      </div>
+      <!-- Logout Button -->
+      <button (click)="logout()" style="padding: 8px 14px; border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer; border: none; background: rgba(239,68,68,0.15); color: #ef4444; display: flex; align-items: center; gap: 6px; transition: all 0.15s;" onmouseover="this.style.background='rgba(239,68,68,0.25)'" onmouseout="this.style.background='rgba(239,68,68,0.15)'">
+        <span style="font-size: 16px;">🚪</span> Déconnexion
+      </button>
+    </div>
+  </div>
+
+  <!-- MAIN CONTENT -->
+  <div style="flex: 1; overflow-y: auto; overflow-x: hidden; padding: 28px;">
+      
+      <!-- DASHBOARD TAB -->
+      <div *ngIf="adminTab === 'dashboard'" style="animation: fadeUp 0.35s ease both;">
+        <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 22px;">
+          <div>
+            <h1 style="font-family: 'Syne', sans-serif; font-size: 21px; font-weight: 800; letter-spacing: -0.5px;">Vue d'ensemble</h1>
+            <p style="font-size: 12.5px; color: #7b7b99; margin-top: 2px;">Données en temps réel · mis à jour il y a 2 min</p>
+          </div>
+        </div>
+
+        <!-- KPI Grid -->
+        <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px; margin-bottom: 22px;">
+          <div style="background: #0f0f1a; border: 1px solid rgba(255,255,255,0.06); border-radius: 10px; padding: 20px; position: relative; overflow: hidden; transition: border-color 0.2s, transform 0.2s; animation: fadeUp 0.4s ease 0.05s both;">
+            <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 14px;">
+              <div style="width: 34px; height: 34px; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 16px; background: rgba(6,182,212,0.15); color: #06b6d4;">👥</div>
+              <div style="font-size: 11px; font-weight: 600; padding: 3px 7px; border-radius: 20px; background: rgba(16,185,129,0.1); color: #10b981;">↑ {{ adminUsers.length > 0 ? '100%' : '0%' }}</div>
+            </div>
+            <div style="font-family: 'Syne', sans-serif; font-size: 26px; font-weight: 800; letter-spacing: -1px; line-height: 1;">{{ adminUsers.length }}</div>
+            <div style="font-size: 12.5px; color: #7b7b99; margin-top: 3px;">Utilisateurs totaux</div>
+            <div style="margin-top: 14px; height: 3px; background: #1e1e35; border-radius: 3px; overflow: hidden;"><div style="height: 100%; border-radius: 3px; background: #06b6d4; width: 74%;"></div></div>
+          </div>
+          
+          <div style="background: #0f0f1a; border: 1px solid rgba(255,255,255,0.06); border-radius: 10px; padding: 20px; position: relative; overflow: hidden; transition: border-color 0.2s, transform 0.2s; animation: fadeUp 0.4s ease 0.1s both;">
+            <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 14px;">
+              <div style="width: 34px; height: 34px; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 16px; background: rgba(6,182,212,0.15); color: #06b6d4;">◎</div>
+              <div style="font-size: 11px; font-weight: 600; padding: 3px 7px; border-radius: 20px; background: rgba(16,185,129,0.1); color: #10b981;">Live</div>
+            </div>
+            <div style="font-family: 'Syne', sans-serif; font-size: 26px; font-weight: 800; letter-spacing: -1px; line-height: 1;">ADMIN</div>
+            <div style="font-size: 12.5px; color: #7b7b99; margin-top: 3px;">Console</div>
+            <div style="margin-top: 14px; height: 3px; background: #1e1e35; border-radius: 3px; overflow: hidden;"><div style="height: 100%; border-radius: 3px; background: #06b6d4; width: 62%;"></div></div>
+          </div>
+        </div>
+
+        <!-- Dashboard Grid -->
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 14px;">
+          <div style="background: #0f0f1a; border: 1px solid rgba(255,255,255,0.06); border-radius: 10px;">
+            <div style="padding: 18px 20px 14px; border-bottom: 1px solid rgba(255,255,255,0.06); display: flex; align-items: center; justify-content: space-between;">
+              <div>
+                <div style="font-family: 'Syne', sans-serif; font-weight: 700; font-size: 14px;">Aperçu</div>
+                <div style="font-size: 12px; color: #7b7b99; margin-top: 2px;">Statistiques simplifiées</div>
+              </div>
+            </div>
+            <div style="padding: 14px 20px; color: #7b7b99; font-size: 13px;">
+              Les statistiques de paiements et d'abonnements ont été retirées.
+            </div>
+          </div>
+
+          <!-- Recent Activity -->
+          <div style="background: #0f0f1a; border: 1px solid rgba(255,255,255,0.06); border-radius: 10px;">
+            <div style="padding: 18px 20px 14px; border-bottom: 1px solid rgba(255,255,255,0.06); display: flex; align-items: center; justify-content: space-between;">
+              <div>
+                <div style="font-family: 'Syne', sans-serif; font-weight: 700; font-size: 14px;">Activité récente</div>
+                <div style="font-size: 12px; color: #7b7b99; margin-top: 2px;">Derniers événements</div>
+              </div>
+              <div style="width: 7px; height: 7px; background: #10b981; border-radius: 50%; box-shadow: 0 0 7px #10b981;"></div>
+            </div>
+            <div style="padding: 6px 0;">
+              <div *ngFor="let user of adminUsers.slice(0, 5)" style="display: flex; align-items: flex-start; gap: 12px; padding: 11px 20px; transition: background 0.1s; cursor: default;">
+                <div style="width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; margin-top: 4px;" [style.background]="user.role === 'ADMIN' ? '#06b6d4' : user.plan === 'PRO' || user.plan === 'ENTREPRISE' ? '#10b981' : '#f59e0b'"></div>
+                <div style="flex: 1;">
+                  <div style="font-size: 13px; line-height: 1.45;"><strong style="font-weight: 500;">{{ user.name }}</strong> — {{ user.role === 'ADMIN' ? 'Administrateur' : 'Utilisateur' }}</div>
+                  <div style="font-size: 11px; color: #7b7b99; margin-top: 1px;">{{ user.email }}</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- USERS TAB -->
+      <div *ngIf="adminTab === 'users'" style="animation: fadeUp 0.35s ease both;">
+        <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 22px;">
+          <div>
+            <h1 style="font-family: 'Syne', sans-serif; font-size: 21px; font-weight: 800; letter-spacing: -0.5px;">Utilisateurs</h1>
+            <p style="font-size: 12.5px; color: #7b7b99; margin-top: 2px;">Gérez les comptes et les accès utilisateurs</p>
+          </div>
+          <div style="display: flex; gap: 6px;">
+            <button (click)="openUserModal('create')" style="display: inline-flex; align-items: center; gap: 6px; padding: 8px 16px; border-radius: 7px; font-family: 'DM Sans', sans-serif; font-size: 13px; font-weight: 500; cursor: pointer; transition: all 0.15s; border: none; background: #06b6d4; color: #fff; box-shadow: 0 0 20px rgba(6,182,212,0.3);">+ Ajouter</button>
+          </div>
+        </div>
+
+        <div style="background: #0f0f1a; border: 1px solid rgba(255,255,255,0.06); border-radius: 10px;">
+          <div style="display: flex; align-items: center; gap: 8px; padding: 14px 20px; border-bottom: 1px solid rgba(255,255,255,0.06); flex-wrap: wrap;">
+            <input type="text" placeholder="🔍  Rechercher un utilisateur..." style="background: #16162a; border: 1px solid rgba(255,255,255,0.06); border-radius: 7px; padding: 6px 11px; font-family: 'DM Sans', sans-serif; font-size: 12.5px; color: #e8e8f0; outline: none; width: 200px; transition: border-color 0.15s;">
+            <select style="background: #16162a; border: 1px solid rgba(255,255,255,0.06); border-radius: 7px; padding: 6px 10px; font-family: 'DM Sans', sans-serif; font-size: 12.5px; color: #7b7b99; cursor: pointer; outline: none; transition: border-color 0.15s;">
+              <option>Tous les statuts</option>
+              <option>Actif</option>
+              <option>Admin</option>
+              <option>User</option>
+            </select>
+            <select style="background: #16162a; border: 1px solid rgba(255,255,255,0.06); border-radius: 7px; padding: 6px 10px; font-family: 'DM Sans', sans-serif; font-size: 12.5px; color: #7b7b99; cursor: pointer; outline: none; transition: border-color 0.15s;">
+              <option>Tous les rôles</option>
+              <option>ADMIN</option>
+              <option>USER</option>
+            </select>
+            <span style="margin-left: auto; font-size: 12px; color: #7b7b99;">{{ adminUsers.length }} utilisateurs</span>
+          </div>
+          
+          <div style="overflow: auto;">
+            <table style="width: 100%; border-collapse: collapse;">
+              <thead>
+                <tr>
+                  <th style="text-align: left; font-size: 11px; font-weight: 700; color: #3a3a55; letter-spacing: 0.9px; text-transform: uppercase; padding: 11px 20px; border-bottom: 1px solid rgba(255,255,255,0.06); white-space: nowrap;"><input type="checkbox" style="accent-color: #06b6d4;"></th>
+                  <th style="text-align: left; font-size: 11px; font-weight: 700; color: #3a3a55; letter-spacing: 0.9px; text-transform: uppercase; padding: 11px 20px; border-bottom: 1px solid rgba(255,255,255,0.06); white-space: nowrap;">Utilisateur</th>
+                  <th style="text-align: left; font-size: 11px; font-weight: 700; color: #3a3a55; letter-spacing: 0.9px; text-transform: uppercase; padding: 11px 20px; border-bottom: 1px solid rgba(255,255,255,0.06); white-space: nowrap;">Rôle</th>
+                  <th style="text-align: left; font-size: 11px; font-weight: 700; color: #3a3a55; letter-spacing: 0.9px; text-transform: uppercase; padding: 11px 20px; border-bottom: 1px solid rgba(255,255,255,0.06); white-space: nowrap;">Plan</th>
+                  <th style="text-align: left; font-size: 11px; font-weight: 700; color: #3a3a55; letter-spacing: 0.9px; text-transform: uppercase; padding: 11px 20px; border-bottom: 1px solid rgba(255,255,255,0.06); white-space: nowrap;">Inscription</th>
+                  <th style="text-align: left; font-size: 11px; font-weight: 700; color: #3a3a55; letter-spacing: 0.9px; text-transform: uppercase; padding: 11px 20px; border-bottom: 1px solid rgba(255,255,255,0.06); white-space: nowrap;">Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr *ngFor="let user of adminUsers; let i = index" style="border-bottom: 1px solid rgba(255,255,255,0.03); transition: background 0.1s;">
+                  <td style="padding: 11px 20px; font-size: 13px; vertical-align: middle;"><input type="checkbox" style="accent-color: #06b6d4;"></td>
+                  <td style="padding: 11px 20px; font-size: 13px; vertical-align: middle;">
+                    <div style="display: flex; align-items: center; gap: 9px;">
+                      <div style="width: 28px; height: 28px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 10px; font-weight: 700; flex-shrink: 0; background: linear-gradient(135deg, #06b6d4, #34d399);">{{ user.name?.substring(0,2)?.toUpperCase() || '??' }}</div>
+                      <div>
+                        <div style="font-weight: 500;">{{ user.name }}</div>
+                        <div style="font-size: 11px; color: #7b7b99;">{{ user.email }}</div>
+                      </div>
+                    </div>
+                  </td>
+                  <td style="padding: 11px 20px; font-size: 13px; vertical-align: middle;">
+                    <span style="display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px; border-radius: 20px; font-size: 11px; font-weight: 600; white-space: nowrap;" [style.background]="user.role === 'ADMIN' ? 'rgba(6,182,212,0.15)' : 'rgba(123,123,153,0.12)'" [style.color]="user.role === 'ADMIN' ? '#34d399' : '#7b7b99'">● {{ user.role || 'USER' }}</span>
+                  </td>
+                  <td style="padding: 11px 20px; font-size: 13px; vertical-align: middle;">
+                    <span style="padding: 3px 8px; border-radius: 6px; font-size: 11px; font-weight: 700;" [style.background]="user.plan === 'PRO' || user.plan === 'pro' ? 'rgba(6,182,212,0.13)' : user.plan === 'ENTREPRISE' || user.plan === 'enterprise' ? 'rgba(16,185,129,0.14)' : '#1e1e35'" [style.color]="user.plan === 'PRO' || user.plan === 'pro' ? '#34d399' : user.plan === 'ENTREPRISE' || user.plan === 'enterprise' ? '#22d3ee' : '#7b7b99'">{{ user.plan || 'FREE' }}</span>
+                  </td>
+                  <td style="padding: 11px 20px; font-size: 13px; vertical-align: middle; color: #7b7b99;">{{ user.createdAt | date:'dd MMM yyyy' }}</td>
+                  <td style="padding: 11px 20px; font-size: 13px; vertical-align: middle;">
+                    <div style="display: flex; gap: 5px;">
+                      <button (click)="openUserModal('edit', user)" style="display: inline-flex; align-items: center; gap: 6px; padding: 5px 11px; border-radius: 7px; font-family: 'DM Sans', sans-serif; font-size: 12px; font-weight: 500; cursor: pointer; transition: all 0.15s; border: none; background: #16162a; color: #7b7b99; border: 1px solid rgba(255,255,255,0.06);">✏️</button>
+                      <button (click)="deleteUser(user.id)" style="display: inline-flex; align-items: center; gap: 6px; padding: 5px 11px; border-radius: 7px; font-family: 'DM Sans', sans-serif; font-size: 12px; font-weight: 500; cursor: pointer; transition: all 0.15s; border: none; background: #16162a; color: #ef4444; border: 1px solid rgba(255,255,255,0.06);">🗑</button>
+                    </div>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          
+          <div style="display: flex; align-items: center; justify-content: space-between; padding: 14px 20px; border-top: 1px solid rgba(255,255,255,0.06);">
+            <span style="font-size: 12.5px; color: #7b7b99;">Affichage 1–{{ adminUsers.length }} sur {{ adminUsers.length }}</span>
+            <div style="display: flex; gap: 4px;">
+              <div style="min-width: 28px; height: 28px; border-radius: 6px; display: flex; align-items: center; justify-content: center; font-size: 12.5px; cursor: pointer; border: 1px solid rgba(255,255,255,0.06); background: transparent; color: #7b7b99; padding: 0 8px;">‹</div>
+              <div style="min-width: 28px; height: 28px; border-radius: 6px; display: flex; align-items: center; justify-content: center; font-size: 12.5px; cursor: pointer; border: 1px solid #06b6d4; background: #06b6d4; color: #fff; padding: 0 8px;">1</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- DISCUSSIONS TAB -->
+      <div *ngIf="adminTab === 'discussions'" style="animation: fadeUp 0.35s ease both;">
+        <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 22px;">
+          <div>
+            <h1 style="font-family: 'Syne', sans-serif; font-size: 21px; font-weight: 800; letter-spacing: -0.5px;">Discussions</h1>
+            <p style="font-size: 12.5px; color: #7b7b99; margin-top: 2px;">Historique des conversations par utilisateur</p>
+          </div>
+        </div>
+
+        <div style="display: grid; grid-template-columns: 280px 320px 1fr; gap: 14px; min-height: 560px;">
+          <!-- Users list -->
+          <div style="background: #0f0f1a; border: 1px solid rgba(255,255,255,0.06); border-radius: 10px; overflow: hidden;">
+            <div style="padding: 14px 16px; border-bottom: 1px solid rgba(255,255,255,0.06); display:flex; align-items:center; justify-content: space-between;">
+              <div style="font-family: 'Syne', sans-serif; font-weight: 700; font-size: 14px;">Utilisateurs</div>
+              <div style="font-size: 12px; color: #7b7b99;">{{ adminUsers.length }}</div>
+            </div>
+            <div style="max-height: 520px; overflow: auto;">
+              <button *ngFor="let u of adminUsers"
+                      (click)="selectDiscussionUser(u)"
+                      [style.background]="adminSelectedUser?.id === u.id ? 'rgba(6,182,212,0.15)' : 'transparent'"
+                      style="width: 100%; text-align: left; padding: 12px 14px; border: none; border-bottom: 1px solid rgba(255,255,255,0.04); background: transparent; color: #e8e8f0; cursor: pointer; display:flex; align-items:center; gap: 10px;">
+                <div style="width: 28px; height: 28px; border-radius: 50%; display:flex; align-items:center; justify-content:center; font-size: 10px; font-weight: 800; flex-shrink: 0; background: linear-gradient(135deg, #06b6d4, #34d399);">
+                  {{ u.name?.substring(0,2)?.toUpperCase() || '??' }}
+                </div>
+                <div style="min-width:0">
+                  <div style="font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">{{ u.name }}</div>
+                  <div style="font-size: 11px; color: #7b7b99; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">{{ u.email }}</div>
+                </div>
+              </button>
+            </div>
+          </div>
+
+          <!-- Conversations list -->
+          <div style="background: #0f0f1a; border: 1px solid rgba(255,255,255,0.06); border-radius: 10px; overflow: hidden;">
+            <div style="padding: 14px 16px; border-bottom: 1px solid rgba(255,255,255,0.06);">
+              <div style="font-family: 'Syne', sans-serif; font-weight: 700; font-size: 14px;">
+                Conversations
+                <span style="font-size: 12px; color:#7b7b99; font-weight: 600;">— {{ adminSelectedUser?.name || 'Sélectionnez un utilisateur' }}</span>
+              </div>
+            </div>
+            <div style="max-height: 520px; overflow: auto;">
+              <div *ngIf="!adminSelectedUser" style="padding: 16px; color: #7b7b99; font-size: 13px;">
+                Choisissez un utilisateur pour voir ses discussions.
+              </div>
+              <button *ngFor="let c of adminUserConversations"
+                      (click)="selectDiscussionConversation(c)"
+                      [style.background]="adminSelectedConversation?.id === c.id ? 'rgba(16,185,129,0.12)' : 'transparent'"
+                      style="width: 100%; text-align: left; padding: 12px 14px; border: none; border-bottom: 1px solid rgba(255,255,255,0.04); background: transparent; color: #e8e8f0; cursor: pointer;">
+                <div style="display:flex; align-items:center; justify-content: space-between; gap: 10px;">
+                  <div style="font-size: 13px; font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
+                    {{ c.title || ('Conversation #' + c.id) }}
+                  </div>
+                  <div style="font-size: 11px; color: #7b7b99; flex-shrink: 0;">{{ c.messageCount || 0 }} msg</div>
+                </div>
+                <div style="margin-top: 4px; font-size: 11px; color:#7b7b99;">
+                  Maj: {{ c.updatedAt | date:'dd MMM yyyy, HH:mm' }}
+                </div>
+              </button>
+              <div *ngIf="adminSelectedUser && adminUserConversations.length === 0 && !adminDiscussionsLoading" style="padding: 16px; color: #7b7b99; font-size: 13px;">
+                Aucune conversation trouvée pour cet utilisateur.
+              </div>
+            </div>
+          </div>
+
+          <!-- Messages history -->
+          <div style="background: #0f0f1a; border: 1px solid rgba(255,255,255,0.06); border-radius: 10px; overflow: hidden; display:flex; flex-direction:column;">
+            <div style="padding: 14px 16px; border-bottom: 1px solid rgba(255,255,255,0.06); display:flex; align-items:center; justify-content: space-between; gap: 10px;">
+              <div style="font-family: 'Syne', sans-serif; font-weight: 700; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
+                Historique
+                <span style="font-size: 12px; color:#7b7b99; font-weight: 600;">— {{ adminSelectedConversation?.title || (adminSelectedConversation ? ('Conversation #' + adminSelectedConversation.id) : 'Sélectionnez une conversation') }}</span>
+              </div>
+              <div *ngIf="adminDiscussionsLoading" style="font-size: 12px; color:#34d399;">Chargement…</div>
+            </div>
+
+            <div *ngIf="adminDiscussionsError" style="margin: 12px; padding: 12px; background: rgba(239,68,68,0.10); border: 1px solid rgba(239,68,68,0.25); border-radius: 10px; color: #ef4444; font-size: 0.85rem; text-align:center;">
+              {{ adminDiscussionsError }}
+            </div>
+
+            <div style="flex:1; overflow: auto; padding: 14px 16px;">
+              <div *ngIf="!adminSelectedConversation" style="color:#7b7b99; font-size: 13px;">
+                Sélectionnez une conversation pour voir les messages.
+              </div>
+
+              <div *ngFor="let m of adminConversationMessages" style="margin-bottom: 10px; display:flex;">
+                <div [style.background]="m.role === 'ASSISTANT' ? 'rgba(6,182,212,0.14)' : 'rgba(255,255,255,0.05)'"
+                     [style.border]="m.role === 'ASSISTANT' ? '1px solid rgba(6,182,212,0.25)' : '1px solid rgba(255,255,255,0.08)'"
+                     style="max-width: 92%; padding: 10px 12px; border-radius: 12px; color:#e8e8f0; white-space: pre-wrap; word-break: break-word;">
+                  <div style="display:flex; align-items:center; justify-content: space-between; gap: 10px; margin-bottom: 4px;">
+                    <div style="font-size: 11px; font-weight: 800; letter-spacing: 0.7px; color: rgba(232,232,240,0.75);">
+                      {{ m.role || 'MESSAGE' }}
+                    </div>
+                    <div style="font-size: 11px; color:#7b7b99; flex-shrink: 0;">{{ m.createdAt | date:'dd MMM yyyy, HH:mm' }}</div>
+                  </div>
+                  <div style="font-size: 13px; line-height: 1.45;">{{ m.content }}</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+<!-- USER MODAL -->
+<div *ngIf="showUserModal" style="display: flex; position: fixed; inset: 0; background: rgba(0,0,0,0.7); z-index: 1001; align-items: center; justify-content: center; backdrop-filter: blur(4px);" (click)="closeUserModal()">
+  <div style="background: #0f0f1a; border: 1px solid rgba(255,255,255,0.11); border-radius: 12px; width: 440px; max-width: 95vw; animation: fadeUp 0.25s ease;" (click)="$event.stopPropagation()">
+    <div style="padding: 20px 24px; border-bottom: 1px solid rgba(255,255,255,0.06); display: flex; align-items: center; justify-content: space-between;">
+      <span style="font-family: 'Syne', sans-serif; font-weight: 700; font-size: 16px;">{{ userModalMode === 'create' ? 'Ajouter un utilisateur' : 'Modifier utilisateur' }}</span>
+      <button (click)="closeUserModal()" style="width: 28px; height: 28px; border-radius: 6px; background: #16162a; border: 1px solid rgba(255,255,255,0.06); display: flex; align-items: center; justify-content: center; cursor: pointer; font-size: 16px; color: #7b7b99; border: none;">✕</button>
+    </div>
+    <div style="padding: 20px 24px; display: flex; flex-direction: column; gap: 14px;">
+      <div style="display: flex; flex-direction: column; gap: 5px;">
+        <label style="font-size: 12px; font-weight: 600; color: #7b7b99; letter-spacing: 0.3px;">NOM COMPLET</label>
+        <input [(ngModel)]="userForm.name" type="text" placeholder="Prénom Nom" style="background: #16162a; border: 1px solid rgba(255,255,255,0.06); border-radius: 7px; padding: 9px 12px; font-family: 'DM Sans', sans-serif; font-size: 13px; color: #e8e8f0; outline: none; transition: border-color 0.15s; width: 100%;">
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 5px;">
+        <label style="font-size: 12px; font-weight: 600; color: #7b7b99; letter-spacing: 0.3px;">EMAIL</label>
+        <input [(ngModel)]="userForm.email" type="email" placeholder="email@exemple.com" style="background: #16162a; border: 1px solid rgba(255,255,255,0.06); border-radius: 7px; padding: 9px 12px; font-family: 'DM Sans', sans-serif; font-size: 13px; color: #e8e8f0; outline: none; transition: border-color 0.15s; width: 100%;">
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 5px;">
+        <label style="font-size: 12px; font-weight: 600; color: #7b7b99; letter-spacing: 0.3px;">MOT DE PASSE {{ userModalMode === 'edit' ? '(laisser vide pour ne pas changer)' : '' }}</label>
+        <input [(ngModel)]="userForm.password" type="password" placeholder="{{ userModalMode === 'create' ? 'Minimum 6 caractères' : '' }}" style="background: #16162a; border: 1px solid rgba(255,255,255,0.06); border-radius: 7px; padding: 9px 12px; font-family: 'DM Sans', sans-serif; font-size: 13px; color: #e8e8f0; outline: none; transition: border-color 0.15s; width: 100%;">
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 5px;">
+        <label style="font-size: 12px; font-weight: 600; color: #7b7b99; letter-spacing: 0.3px;">RÔLE</label>
+        <select [(ngModel)]="userForm.role" style="background: #16162a; border: 1px solid rgba(255,255,255,0.06); border-radius: 7px; padding: 9px 12px; font-family: 'DM Sans', sans-serif; font-size: 13px; color: #e8e8f0; outline: none; transition: border-color 0.15s; width: 100%;">
+          <option value="USER">USER</option>
+          <option value="ADMIN">ADMIN</option>
+        </select>
+      </div>
+      <div *ngIf="adminError" style="padding: 12px; background: rgba(239,68,68,0.1); border: 1px solid rgba(239,68,68,0.3); border-radius: 8px; color: #ef4444; font-size: 0.85rem; text-align: center;">{{ adminError }}</div>
+    </div>
+    <div style="padding: 16px 24px; border-top: 1px solid rgba(255,255,255,0.06); display: flex; justify-content: flex-end; gap: 8px;">
+      <button (click)="closeUserModal()" style="display: inline-flex; align-items: center; gap: 6px; padding: 8px 16px; border-radius: 7px; font-family: 'DM Sans', sans-serif; font-size: 13px; font-weight: 500; cursor: pointer; transition: all 0.15s; border: none; background: #16162a; color: #7b7b99; border: 1px solid rgba(255,255,255,0.06);">Annuler</button>
+      <button (click)="saveUser()" style="display: inline-flex; align-items: center; gap: 6px; padding: 8px 16px; border-radius: 7px; font-family: 'DM Sans', sans-serif; font-size: 13px; font-weight: 500; cursor: pointer; transition: all 0.15s; border: none; background: #06b6d4; color: #fff; box-shadow: 0 0 20px rgba(6,182,212,0.3);">✓ {{ userModalMode === 'create' ? 'Créer' : 'Enregistrer' }}</button>
+    </div>
+  </div>
+</div>
+
+<style>
+@keyframes fadeUp {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.4; }
+}
+.admin-page ::-webkit-scrollbar {
+  width: 4px;
+}
+.admin-page ::-webkit-scrollbar-track {
+  background: transparent;
+}
+.admin-page ::-webkit-scrollbar-thumb {
+  background: #1e1e35;
+  border-radius: 4px;
+}
+.admin-page input::placeholder,
+.admin-page select option:first-child {
+  color: #3a3a55;
+}
+</style>
